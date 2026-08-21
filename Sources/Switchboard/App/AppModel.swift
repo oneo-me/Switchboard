@@ -178,6 +178,12 @@ final class AppModel: ObservableObject {
         )
     }
 
+    func activateTab(at position: Int) {
+        let index = position - 1
+        guard selectedProjectTabs.indices.contains(index) else { return }
+        activate(selectedProjectTabs[index])
+    }
+
     func duplicateActiveTerminal() {
         guard
             let project = selectedProject,

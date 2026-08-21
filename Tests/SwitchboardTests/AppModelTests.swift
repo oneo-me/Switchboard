@@ -79,6 +79,30 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.activeSessionKey?.terminalID, firstTab.id)
     }
 
+    func testActivatingTabByPositionUsesCurrentVisibleOrder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ConfigurationStore(fileURL: root.appendingPathComponent("config.json"))
+        let project = ProjectDefinition(name: "Example", path: root.path)
+        let first = AssistantDefinition(name: "First", command: "sleep 30")
+        let second = AssistantDefinition(name: "Second", command: "sleep 30")
+        try store.save(AppConfiguration(projects: [project], assistants: [first, second]))
+        let model = AppModel(configurationStore: store)
+        defer { model.terminateAllSessions() }
+
+        model.start()
+        model.duplicateActiveTerminal()
+        model.activate(.assistant(second))
+
+        let secondVisibleTab = model.selectedProjectTabs[1]
+        model.activateTab(at: 2)
+        XCTAssertEqual(model.activeSessionKey?.terminalID, secondVisibleTab.id)
+
+        model.activateTab(at: 9)
+        XCTAssertEqual(model.activeSessionKey?.terminalID, secondVisibleTab.id)
+    }
+
     func testUpdatingActiveAssistantRestartsTheSameTab() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

@@ -18,4 +18,4 @@ make test
 make run
 ```
 
-Projects and terminal tab definitions are stored in `~/.oneo/switchboard/config.json`. Tabs are managed in Settings (`Command-,`). Git status refreshes automatically after project file changes. Terminal sessions exist only for the lifetime of the app.
+Projects and terminal tab definitions are stored in `~/.oneo/switchboard/config.json`. Tabs are managed in Settings (`Command-,`) and selected by their visible position with `Command-1` through `Command-9`. Git status refreshes automatically after project file changes. Terminal sessions exist only for the lifetime of the app.

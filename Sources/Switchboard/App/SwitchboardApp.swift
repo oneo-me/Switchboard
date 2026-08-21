@@ -28,6 +28,18 @@ struct SwitchboardApp: App {
                     appDelegate.model.duplicateActiveTerminal()
                 }
                 .keyboardShortcut("t", modifiers: .command)
+
+                Divider()
+
+                ForEach(1...9, id: \.self) { position in
+                    Button("Select Tab \(position)") {
+                        appDelegate.model.activateTab(at: position)
+                    }
+                    .keyboardShortcut(
+                        KeyEquivalent(Character(String(position))),
+                        modifiers: .command
+                    )
+                }
             }
         }
 
