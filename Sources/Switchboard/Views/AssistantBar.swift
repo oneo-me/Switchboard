@@ -45,7 +45,7 @@ struct AssistantBar: View {
             .padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
-        .frame(height: 34)
+        .frame(height: 40)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
     }
@@ -82,9 +82,9 @@ struct AssistantBar: View {
                 Text(title)
                     .lineLimit(1)
             }
-            .font(.callout)
-            .padding(.horizontal, 9)
-            .frame(height: 25)
+            .font(.body)
+            .padding(.horizontal, 11)
+            .frame(height: 30)
             .foregroundStyle(isActive ? Color.white : Color.primary)
             .background(
                 isActive ? Color.accentColor : Color.clear,

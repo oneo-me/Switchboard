@@ -36,6 +36,18 @@ final class GitStatusServiceTests: XCTestCase {
         XCTAssertFalse(status.branch.isEmpty)
     }
 
+    func testReportsOrdinaryDirectoryAsNotRepository() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+
+        do {
+            _ = try await GitStatusService().readStatus(at: root)
+            XCTFail("Expected a non-repository result")
+        } catch GitStatusError.notRepository {
+        }
+    }
+
     private func runGit(_ arguments: [String], at directory: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")

@@ -3,6 +3,15 @@ import Foundation
 struct GitStatusService: Sendable {
     func readStatus(at directory: URL) async throws -> GitStatus {
         try await Task.detached(priority: .utility) {
+            let repositoryCheck = try Self.runGit(
+                ["rev-parse", "--is-inside-work-tree"],
+                at: directory,
+                acceptedExitCodes: [0, 128]
+            )
+            guard repositoryCheck.trimmingCharacters(in: .whitespacesAndNewlines) == "true" else {
+                throw GitStatusError.notRepository
+            }
+
             let branchResult = try Self.runGit(
                 ["symbolic-ref", "--quiet", "--short", "HEAD"],
                 at: directory,
@@ -87,10 +96,12 @@ struct GitStatusService: Sendable {
 }
 
 enum GitStatusError: LocalizedError {
+    case notRepository
     case commandFailed(String)
 
     var errorDescription: String? {
         switch self {
+        case .notRepository: "Not a Git repository"
         case .commandFailed(let message): message
         }
     }

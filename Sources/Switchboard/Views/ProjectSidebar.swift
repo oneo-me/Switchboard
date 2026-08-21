@@ -1,22 +1,12 @@
-import AppKit
 import SwiftUI
 
 struct ProjectSidebar: View {
     @ObservedObject var model: AppModel
+    @State private var isDropTargeted = false
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 28)
-
-            HStack {
-                Text("Projects")
-                    .font(.headline)
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-
-            Divider()
 
             List(selection: selection) {
                 ForEach(model.configuration.projects) { project in
@@ -34,42 +24,31 @@ struct ProjectSidebar: View {
                     ContentUnavailableView(
                         "No Projects",
                         systemImage: "folder.badge.plus",
-                        description: Text("Add a project directory to begin.")
+                        description: Text("Drag a folder here to begin.")
                     )
                 }
             }
-
-            Divider()
-
-            HStack(spacing: 8) {
-                Button(action: chooseProject) {
-                    Image(systemName: "plus")
-                }
-                .help("Add Project")
-
-                Button {
-                    if let project = model.selectedProject {
-                        model.removeProject(project)
-                    }
-                } label: {
-                    Image(systemName: "minus")
-                }
-                .disabled(model.selectedProject == nil)
-                .help("Remove Selected Project")
-
-                Spacer()
-
-                Button(action: model.refreshAllGitStatuses) {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .disabled(model.configuration.projects.isEmpty)
-                .help("Refresh Git Status")
-            }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 12)
-            .frame(height: 34)
         }
         .background(.bar)
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            var addedDirectory = false
+            for url in urls {
+                if model.addProject(url: url) {
+                    addedDirectory = true
+                }
+            }
+            return addedDirectory
+        } isTargeted: { isTargeted in
+            isDropTargeted = isTargeted
+        }
     }
 
     private var selection: Binding<UUID?> {
@@ -77,19 +56,6 @@ struct ProjectSidebar: View {
             get: { model.selectedProjectID },
             set: { model.selectProject($0) }
         )
-    }
-
-    private func chooseProject() {
-        let panel = NSOpenPanel()
-        panel.title = "Add Project"
-        panel.prompt = "Add"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        if panel.runModal() == .OK, let url = panel.url {
-            model.addProject(url: url)
-        }
     }
 }
 
@@ -126,6 +92,8 @@ private struct ProjectRow: View {
                 Text("−\(status.deletions)")
                     .foregroundStyle(.red)
             }
+        case .notRepository:
+            Label("No Git repository", systemImage: "folder")
         case .failed(let message):
             Label("Git unavailable", systemImage: "exclamationmark.triangle")
                 .help(message)

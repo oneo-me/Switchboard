@@ -18,8 +18,9 @@ struct SwitchboardApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(model: appDelegate.model)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 980, minHeight: 740)
         }
+        .defaultSize(width: 980, height: 740)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {

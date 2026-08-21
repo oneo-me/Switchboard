@@ -77,19 +77,27 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func addProject(url: URL) {
+    @discardableResult
+    func addProject(url: URL) -> Bool {
         let normalizedURL = url.standardizedFileURL.resolvingSymlinksInPath()
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: normalizedURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            errorMessage = "Only folders can be added to Switchboard."
+            return false
+        }
         guard !configuration.projects.contains(where: { $0.path == normalizedURL.path }) else {
             errorMessage = "That project is already in Switchboard."
-            return
+            return false
         }
         var next = configuration
         let project = ProjectDefinition(name: normalizedURL.lastPathComponent, path: normalizedURL.path)
         next.projects.append(project)
-        guard persist(next) else { return }
+        guard persist(next) else { return false }
         selectedProjectID = project.id
         refreshGitStatus(for: project)
         activateFish(in: project)
+        return true
     }
 
     func removeProject(_ project: ProjectDefinition) {
@@ -252,6 +260,9 @@ final class AppModel: ObservableObject {
                 let status = try await gitStatusService.readStatus(at: URL(fileURLWithPath: project.path))
                 guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
                 gitStatuses[project.id] = .loaded(status)
+            } catch GitStatusError.notRepository {
+                guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
+                gitStatuses[project.id] = .notRepository
             } catch {
                 guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
                 gitStatuses[project.id] = .failed(error.localizedDescription)

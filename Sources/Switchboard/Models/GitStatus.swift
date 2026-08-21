@@ -9,6 +9,6 @@ struct GitStatus: Equatable, Sendable {
 enum GitStatusState: Equatable {
     case loading
     case loaded(GitStatus)
+    case notRepository
     case failed(String)
 }
-
