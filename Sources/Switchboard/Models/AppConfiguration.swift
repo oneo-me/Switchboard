@@ -3,6 +3,23 @@ import Foundation
 struct AppConfiguration: Codable, Equatable {
     var projects: [ProjectDefinition] = []
     var assistants: [AssistantDefinition] = []
+    var appearance: AppAppearance = .system
+}
+
+enum AppAppearance: String, Codable, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
 }
 
 struct ProjectDefinition: Codable, Equatable, Identifiable {

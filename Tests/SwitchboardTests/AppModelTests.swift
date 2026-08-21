@@ -21,6 +21,18 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try store.load().assistants, [second, renamed])
     }
 
+    func testUpdatingAppearancePersistsSelection() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ConfigurationStore(fileURL: root.appendingPathComponent("config.json"))
+        try store.save(AppConfiguration())
+        let model = AppModel(configurationStore: store)
+
+        XCTAssertTrue(model.updateAppearance(.dark))
+        XCTAssertEqual(model.configuration.appearance, .dark)
+        XCTAssertEqual(try store.load().appearance, .dark)
+    }
+
     func testEnteringProjectActivatesFirstTabAndDuplicateAppearsBesideActiveTab() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

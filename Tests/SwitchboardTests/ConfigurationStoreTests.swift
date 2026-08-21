@@ -8,7 +8,8 @@ final class ConfigurationStoreTests: XCTestCase {
         let store = ConfigurationStore(fileURL: root.appendingPathComponent("config.json"))
         let configuration = AppConfiguration(
             projects: [ProjectDefinition(name: "Example", path: "/tmp/example")],
-            assistants: [AssistantDefinition(name: "Codex", command: "codex")]
+            assistants: [AssistantDefinition(name: "Codex", command: "codex")],
+            appearance: .dark
         )
 
         try store.save(configuration)
@@ -24,4 +25,3 @@ final class ConfigurationStoreTests: XCTestCase {
         XCTAssertEqual(try ConfigurationStore(fileURL: file).load(), AppConfiguration())
     }
 }
-

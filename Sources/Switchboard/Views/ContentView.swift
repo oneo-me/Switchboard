@@ -15,6 +15,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: .top)
         }
+        .preferredColorScheme(model.configuration.appearance.colorScheme)
         .task { model.start() }
         .alert("Switchboard", isPresented: errorBinding) {
             Button("OK") { model.errorMessage = nil }

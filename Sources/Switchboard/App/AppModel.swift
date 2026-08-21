@@ -164,6 +164,13 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    @discardableResult
+    func updateAppearance(_ appearance: AppAppearance) -> Bool {
+        var next = configuration
+        next.appearance = appearance
+        return persist(next)
+    }
+
     func activate(_ tab: TerminalTab) {
         guard let project = selectedProject else {
             errorMessage = "Choose a project before starting an assistant."

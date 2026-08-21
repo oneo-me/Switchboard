@@ -2,52 +2,77 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+
+    var body: some View {
+        TabView {
+            ApplicationSettingsView(model: model)
+                .tabItem {
+                    Label("Application", systemImage: "gearshape")
+                }
+
+            CommandSettingsView(model: model)
+                .tabItem {
+                    Label("Commands", systemImage: "terminal")
+                }
+        }
+        .frame(width: 720, height: 500)
+        .preferredColorScheme(model.configuration.appearance.colorScheme)
+    }
+}
+
+private struct ApplicationSettingsView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section("Appearance") {
+                Picker("Theme", selection: appearance) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.title).tag(appearance)
+                    }
+                }
+                .pickerStyle(.menu)
+
+                Text("System follows the appearance selected in macOS.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var appearance: Binding<AppAppearance> {
+        Binding(
+            get: { model.configuration.appearance },
+            set: { model.updateAppearance($0) }
+        )
+    }
+}
+
+private struct CommandSettingsView: View {
+    @ObservedObject var model: AppModel
     @State private var assistants: [AssistantDefinition] = []
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            tabList
+            commandList
             Divider()
             actionBar
         }
-        .frame(width: 720, height: 500)
         .onAppear {
             assistants = model.configuration.assistants
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "terminal.fill")
-                .font(.title2)
-                .foregroundStyle(.tint)
-                .frame(width: 44, height: 44)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Terminal Tabs")
-                    .font(.title2.weight(.semibold))
-                Text("Choose the tabs in each project and the command launched by each one.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 20)
-    }
-
-    private var tabList: some View {
+    private var commandList: some View {
         List {
             Section {
                 ForEach($assistants) { $assistant in
-                    tabRow($assistant)
+                    commandRow($assistant)
                 }
             } header: {
                 HStack {
-                    Text("Tabs")
+                    Text("Commands")
                     Spacer()
                     Text("\(assistants.count)")
                         .monospacedDigit()
@@ -61,17 +86,17 @@ struct SettingsView: View {
         .overlay {
             if assistants.isEmpty {
                 ContentUnavailableView {
-                    Label("No Terminal Tabs", systemImage: "terminal")
+                    Label("No Commands", systemImage: "terminal")
                 } description: {
-                    Text("Add a tab to open a shell or launch a command.")
+                    Text("Add a command to create a terminal tab in every project.")
                 } actions: {
-                    Button("Add Tab") { addTab() }
+                    Button("Add Command") { addCommand() }
                 }
             }
         }
     }
 
-    private func tabRow(_ assistant: Binding<AssistantDefinition>) -> some View {
+    private func commandRow(_ assistant: Binding<AssistantDefinition>) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "terminal")
                 .foregroundStyle(.secondary)
@@ -79,14 +104,14 @@ struct SettingsView: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
 
             VStack(alignment: .leading, spacing: 7) {
-                TextField("Tab Name", text: assistant.name)
+                TextField("Name", text: assistant.name)
                     .font(.body.weight(.medium))
 
                 HStack(spacing: 6) {
                     Text("$")
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(.tertiary)
-                    TextField("Startup command (optional)", text: assistant.command)
+                    TextField("Command (optional)", text: assistant.command)
                         .font(.system(.body, design: .monospaced))
                 }
             }
@@ -99,15 +124,15 @@ struct SettingsView: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
-            .help("Remove Tab")
+            .help("Remove Command")
         }
         .padding(.vertical, 6)
     }
 
     private var actionBar: some View {
         HStack(spacing: 10) {
-            Button(action: addTab) {
-                Label("Add Tab", systemImage: "plus")
+            Button(action: addCommand) {
+                Label("Add Command", systemImage: "plus")
             }
 
             Spacer()
@@ -127,7 +152,6 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 24)
         .frame(height: 58)
-        .background(.bar)
     }
 
     private func orderButtons(for id: UUID) -> some View {
@@ -162,8 +186,8 @@ struct SettingsView: View {
             }
     }
 
-    private func addTab() {
-        assistants.append(AssistantDefinition(name: "New Tab", command: ""))
+    private func addCommand() {
+        assistants.append(AssistantDefinition(name: "New Command", command: ""))
     }
 
     private func move(_ id: UUID, offset: Int) {
