@@ -1,6 +1,14 @@
+<p align="center">
+  <img src="logo.png" width="128" alt="Switchboard">
+</p>
+
+**English** | [简体中文](README.zh-CN.md)
+
 # Switchboard
 
 Switchboard is a native macOS app for running user-configured AI assistant CLIs in project-scoped terminal sessions.
+
+![Switchboard preview](preview.png)
 
 ## Requirements
 
