@@ -126,10 +126,14 @@ private struct ProjectRow: View {
             HStack(spacing: 8) {
                 Label(status.branch, systemImage: "arrow.triangle.branch")
                     .lineLimit(1)
-                Text("+\(status.additions)")
-                    .foregroundStyle(.green)
-                Text("−\(status.deletions)")
-                    .foregroundStyle(.red)
+                if status.additions > 0 {
+                    Text("+\(status.additions)")
+                        .foregroundStyle(.green)
+                }
+                if status.deletions > 0 {
+                    Text("−\(status.deletions)")
+                        .foregroundStyle(.red)
+                }
             }
         case .notRepository:
             Label("No Git repository", systemImage: "folder")

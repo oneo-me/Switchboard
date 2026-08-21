@@ -13,6 +13,8 @@ final class AppModel: ObservableObject {
 
     private let configurationStore: ConfigurationStore
     private let gitStatusService: GitStatusService
+    private var fileSystemObserver: ProjectFileSystemObserver?
+    private var gitRefreshVersions: [UUID: Int] = [:]
     private var selectedTerminalIDs: [UUID: UUID] = [:]
     private var didStart = false
 
@@ -28,6 +30,11 @@ final class AppModel: ObservableObject {
         } catch {
             configuration = AppConfiguration()
             errorMessage = "Could not load configuration: \(error.localizedDescription)"
+        }
+        fileSystemObserver = ProjectFileSystemObserver { [weak self] changedPaths in
+            Task { @MainActor [weak self] in
+                self?.refreshGitStatuses(forPaths: changedPaths)
+            }
         }
     }
 
@@ -49,6 +56,7 @@ final class AppModel: ObservableObject {
     func start() {
         guard !didStart else { return }
         didStart = true
+        updateFileSystemObservation()
         refreshAllGitStatuses()
         activateSelectedTab()
     }
@@ -77,6 +85,7 @@ final class AppModel: ObservableObject {
         let project = ProjectDefinition(name: normalizedURL.lastPathComponent, path: normalizedURL.path)
         next.projects.append(project)
         guard persist(next) else { return false }
+        updateFileSystemObservation()
         selectedProjectID = project.id
         refreshGitStatus(for: project)
         activeSessionKey = nil
@@ -88,11 +97,13 @@ final class AppModel: ObservableObject {
         var next = configuration
         next.projects.removeAll { $0.id == project.id }
         guard persist(next) else { return }
+        updateFileSystemObservation()
         removeSessions { key, _ in key.projectID == project.id }
         duplicateTabs[project.id] = nil
         runtimeTabOrders[project.id] = nil
         selectedTerminalIDs[project.id] = nil
         gitStatuses[project.id] = nil
+        gitRefreshVersions[project.id] = nil
         if selectedProjectID == project.id {
             selectProject(configuration.projects.first?.id)
         }
@@ -263,24 +274,29 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refreshGitStatus(for project: ProjectDefinition) {
-        gitStatuses[project.id] = .loading
+    func refreshGitStatus(for project: ProjectDefinition, showsLoading: Bool = true) {
+        let refreshVersion = gitRefreshVersions[project.id, default: 0] + 1
+        gitRefreshVersions[project.id] = refreshVersion
+        if showsLoading {
+            gitStatuses[project.id] = .loading
+        }
         Task {
             do {
                 let status = try await gitStatusService.readStatus(at: URL(fileURLWithPath: project.path))
-                guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
+                guard isCurrentGitRefresh(refreshVersion, for: project.id) else { return }
                 gitStatuses[project.id] = .loaded(status)
             } catch GitStatusError.notRepository {
-                guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
+                guard isCurrentGitRefresh(refreshVersion, for: project.id) else { return }
                 gitStatuses[project.id] = .notRepository
             } catch {
-                guard configuration.projects.contains(where: { $0.id == project.id }) else { return }
+                guard isCurrentGitRefresh(refreshVersion, for: project.id) else { return }
                 gitStatuses[project.id] = .failed(error.localizedDescription)
             }
         }
     }
 
     func terminateAllSessions() {
+        fileSystemObserver?.stop()
         for session in sessions.values {
             session.terminate()
         }
@@ -297,6 +313,21 @@ final class AppModel: ObservableObject {
             errorMessage = "Could not save configuration: \(error.localizedDescription)"
             return false
         }
+    }
+
+    private func updateFileSystemObservation() {
+        fileSystemObserver?.observe(paths: configuration.projects.map(\.path))
+    }
+
+    private func refreshGitStatuses(forPaths paths: Set<String>) {
+        for project in configuration.projects where paths.contains(project.path) {
+            refreshGitStatus(for: project, showsLoading: false)
+        }
+    }
+
+    private func isCurrentGitRefresh(_ version: Int, for projectID: UUID) -> Bool {
+        gitRefreshVersions[projectID] == version
+            && configuration.projects.contains(where: { $0.id == projectID })
     }
 
     private func removeSessions(where shouldRemove: (SessionKey, TerminalSession) -> Bool) {

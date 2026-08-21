@@ -7,7 +7,7 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             ProjectSidebar(model: model)
-                .frame(width: 260)
+                .frame(width: 220)
                 .ignoresSafeArea(.container, edges: .top)
             Divider()
                 .ignoresSafeArea(.container, edges: .top)

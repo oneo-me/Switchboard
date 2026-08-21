@@ -13,8 +13,9 @@ Switchboard is a native macOS app for running user-configured AI assistant CLIs 
 
 ```sh
 make build
+make release
 make test
 make run
 ```
 
-Projects and terminal tab definitions are stored in `~/.oneo/switchboard/config.json`. Tabs are managed in Settings (`Command-,`). Terminal sessions exist only for the lifetime of the app.
+Projects and terminal tab definitions are stored in `~/.oneo/switchboard/config.json`. Tabs are managed in Settings (`Command-,`). Git status refreshes automatically after project file changes. Terminal sessions exist only for the lifetime of the app.
