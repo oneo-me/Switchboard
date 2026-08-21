@@ -71,7 +71,7 @@ struct ProjectSidebar: View {
             .padding(.horizontal, 12)
             .frame(height: 40)
         }
-        .background(.ultraThinMaterial)
+        .background(.thinMaterial)
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 8)
