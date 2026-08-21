@@ -19,8 +19,8 @@ struct ProjectDefinition: Codable, Equatable, Identifiable {
 
 struct AssistantDefinition: Codable, Equatable, Identifiable {
     let id: UUID
-    let name: String
-    let command: String
+    var name: String
+    var command: String
 
     init(id: UUID = UUID(), name: String, command: String) {
         self.id = id
@@ -28,4 +28,3 @@ struct AssistantDefinition: Codable, Equatable, Identifiable {
         self.command = command
     }
 }
-

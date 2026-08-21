@@ -2,13 +2,12 @@ import Foundation
 
 @MainActor
 final class AppModel: ObservableObject {
-    static let fishTerminalID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
-
     @Published private(set) var configuration: AppConfiguration
     @Published var selectedProjectID: UUID?
     @Published private(set) var activeSessionKey: SessionKey?
     @Published private(set) var sessions: [SessionKey: TerminalSession] = [:]
     @Published private(set) var duplicateTabs: [UUID: [DuplicateTerminalTab]] = [:]
+    @Published private(set) var runtimeTabOrders: [UUID: [UUID]] = [:]
     @Published private(set) var gitStatuses: [UUID: GitStatusState] = [:]
     @Published var errorMessage: String?
 
@@ -35,46 +34,29 @@ final class AppModel: ObservableObject {
         configuration.projects.first { $0.id == selectedProjectID }
     }
 
-    var orderedSessions: [TerminalSession] {
-        sessions.values.sorted {
-            if $0.projectName == $1.projectName {
-                return $0.terminalTitle < $1.terminalTitle
-            }
-            return $0.projectName < $1.projectName
-        }
-    }
-
-    var selectedProjectDuplicateTabs: [DuplicateTerminalTab] {
+    var selectedProjectTabs: [TerminalTab] {
         guard let selectedProjectID else { return [] }
-        return duplicateTabs[selectedProjectID] ?? []
+        let tabs = configuration.assistants.map(TerminalTab.assistant)
+            + (duplicateTabs[selectedProjectID] ?? []).map(TerminalTab.duplicate)
+        let tabsByID = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
+        let preferredOrder = runtimeTabOrders[selectedProjectID] ?? configuration.assistants.map(\.id)
+        let ordered = preferredOrder.compactMap { tabsByID[$0] }
+        let orderedIDs = Set(ordered.map(\.id))
+        return ordered + tabs.filter { !orderedIDs.contains($0.id) }
     }
 
     func start() {
         guard !didStart else { return }
         didStart = true
         refreshAllGitStatuses()
-        activateFish()
+        activateFirstTab()
     }
 
     func selectProject(_ projectID: UUID?) {
+        guard selectedProjectID != projectID else { return }
         selectedProjectID = projectID
-        guard let projectID else {
-            activeSessionKey = nil
-            return
-        }
-        if let terminalID = activeSessionKey?.terminalID {
-            let candidate = SessionKey(projectID: projectID, terminalID: terminalID)
-            if sessions[candidate] != nil {
-                activeSessionKey = candidate
-                sessions[candidate]?.focus()
-                return
-            }
-        }
-        if let project = selectedProject {
-            activateFish(in: project)
-        } else {
-            activeSessionKey = nil
-        }
+        activeSessionKey = nil
+        activateFirstTab()
     }
 
     @discardableResult
@@ -96,7 +78,8 @@ final class AppModel: ObservableObject {
         guard persist(next) else { return false }
         selectedProjectID = project.id
         refreshGitStatus(for: project)
-        activateFish(in: project)
+        activeSessionKey = nil
+        activateFirstTab()
         return true
     }
 
@@ -106,73 +89,67 @@ final class AppModel: ObservableObject {
         guard persist(next) else { return }
         removeSessions { key, _ in key.projectID == project.id }
         duplicateTabs[project.id] = nil
+        runtimeTabOrders[project.id] = nil
         gitStatuses[project.id] = nil
         if selectedProjectID == project.id {
             selectProject(configuration.projects.first?.id)
         }
     }
 
-    func addAssistant(name: String, command: String) -> Bool {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedCommand = command.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty, !trimmedCommand.isEmpty else {
-            errorMessage = "Assistant name and command are required."
+    func updateAssistants(_ assistants: [AssistantDefinition]) -> Bool {
+        let assistants = assistants.map {
+            AssistantDefinition(
+                id: $0.id,
+                name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                command: $0.command.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        guard assistants.allSatisfy({ !$0.name.isEmpty }) else {
+            errorMessage = "Every tab needs a name."
             return false
         }
-        var next = configuration
-        next.assistants.append(AssistantDefinition(name: trimmedName, command: trimmedCommand))
-        return persist(next)
-    }
 
-    func removeAssistant(_ assistant: AssistantDefinition) {
+        let nextByID = Dictionary(uniqueKeysWithValues: assistants.map { ($0.id, $0) })
+        let changedSourceIDs = Set(configuration.assistants.compactMap { assistant in
+            nextByID[assistant.id] == assistant ? nil : assistant.id
+        })
         var next = configuration
-        next.assistants.removeAll { $0.id == assistant.id }
-        guard persist(next) else { return }
-        removeSessions { _, session in session.sourceTerminalID == assistant.id }
-        for projectID in duplicateTabs.keys {
-            duplicateTabs[projectID]?.removeAll { $0.sourceTerminalID == assistant.id }
+        next.assistants = assistants
+        guard persist(next) else { return false }
+
+        removeSessions { _, session in changedSourceIDs.contains(session.sourceTerminalID) }
+        for projectID in Array(duplicateTabs.keys) {
+            let removedIDs = Set(
+                (duplicateTabs[projectID] ?? [])
+                    .filter { changedSourceIDs.contains($0.sourceTerminalID) }
+                    .map(\.id)
+            )
+            duplicateTabs[projectID]?.removeAll { removedIDs.contains($0.id) }
+            runtimeTabOrders[projectID]?.removeAll { removedIDs.contains($0) }
+        }
+
+        let projectIDs = Set(runtimeTabOrders.keys).union(duplicateTabs.keys)
+        for projectID in projectIDs {
+            let duplicates = duplicateTabs[projectID] ?? []
+            runtimeTabOrders[projectID] = assistants.flatMap { assistant in
+                [assistant.id] + duplicates
+                    .filter { $0.sourceTerminalID == assistant.id }
+                    .map(\.id)
+            }
         }
         if activeSessionKey == nil {
-            activateFish()
+            activateFirstTab()
         }
+        return true
     }
 
-    func activate(_ assistant: AssistantDefinition) {
+    func activate(_ tab: TerminalTab) {
         guard let project = selectedProject else {
             errorMessage = "Choose a project before starting an assistant."
             return
         }
         activateTerminal(
-            id: assistant.id,
-            title: assistant.name,
-            baseTitle: assistant.name,
-            command: assistant.command,
-            sourceTerminalID: assistant.id,
-            in: project
-        )
-    }
-
-    func activateFish() {
-        guard let project = selectedProject else { return }
-        activateFish(in: project)
-    }
-
-    private func activateFish(in project: ProjectDefinition) {
-        activateTerminal(
-            id: Self.fishTerminalID,
-            title: "Fish",
-            baseTitle: "Fish",
-            command: nil,
-            sourceTerminalID: Self.fishTerminalID,
-            in: project
-        )
-    }
-
-    func activate(_ tab: DuplicateTerminalTab) {
-        guard let project = selectedProject else { return }
-        activateTerminal(
             id: tab.id,
-            title: tab.title,
             baseTitle: tab.baseTitle,
             command: tab.command,
             sourceTerminalID: tab.sourceTerminalID,
@@ -188,8 +165,7 @@ final class AppModel: ObservableObject {
         else { return }
 
         let existingTitles = Set(
-            ["Fish"]
-                + configuration.assistants.map(\.name)
+            configuration.assistants.map(\.name)
                 + (duplicateTabs[project.id] ?? []).map(\.title)
         )
         var copyNumber = 2
@@ -206,26 +182,46 @@ final class AppModel: ObservableObject {
             command: session.command,
             sourceTerminalID: session.sourceTerminalID
         )
+        var order = selectedProjectTabs.map(\.id)
         duplicateTabs[project.id, default: []].append(tab)
-        activate(tab)
+        if let activeIndex = order.firstIndex(of: activeSessionKey.terminalID) {
+            order.insert(tab.id, at: activeIndex + 1)
+        } else {
+            order.append(tab.id)
+        }
+        runtimeTabOrders[project.id] = order
+        activate(.duplicate(tab))
     }
 
     func close(_ tab: DuplicateTerminalTab) {
         guard let projectID = selectedProjectID else { return }
         let key = SessionKey(projectID: projectID, terminalID: tab.id)
+        let order = selectedProjectTabs.map(\.id)
+        let removedIndex = order.firstIndex(of: tab.id)
         sessions[key]?.terminate()
         sessions[key] = nil
         duplicateTabs[projectID]?.removeAll { $0.id == tab.id }
+        runtimeTabOrders[projectID]?.removeAll { $0 == tab.id }
         if activeSessionKey == key {
-            activateFish()
+            let remainingTabs = selectedProjectTabs
+            guard !remainingTabs.isEmpty else {
+                activeSessionKey = nil
+                return
+            }
+            let nextIndex = min(removedIndex ?? 0, remainingTabs.count - 1)
+            activate(remainingTabs[nextIndex])
         }
+    }
+
+    private func activateFirstTab() {
+        guard let firstTab = selectedProjectTabs.first else { return }
+        activate(firstTab)
     }
 
     private func activateTerminal(
         id: UUID,
-        title: String,
         baseTitle: String,
-        command: String?,
+        command: String,
         sourceTerminalID: UUID,
         in project: ProjectDefinition
     ) {
@@ -237,7 +233,6 @@ final class AppModel: ObservableObject {
             sessions[key] = TerminalSession(
                 key: key,
                 project: project,
-                title: title,
                 baseTitle: baseTitle,
                 command: command,
                 sourceTerminalID: sourceTerminalID

@@ -30,5 +30,9 @@ struct SwitchboardApp: App {
                 .keyboardShortcut("t", modifiers: .command)
             }
         }
+
+        Settings {
+            SettingsView(model: appDelegate.model)
+        }
     }
 }

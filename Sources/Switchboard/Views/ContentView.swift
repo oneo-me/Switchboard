@@ -3,25 +3,19 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var model: AppModel
-    @State private var showsAddAssistant = false
 
     var body: some View {
         HStack(spacing: 0) {
             ProjectSidebar(model: model)
                 .frame(width: 260)
+                .ignoresSafeArea(.container, edges: .top)
             Divider()
-            VStack(spacing: 0) {
-                AssistantBar(model: model, showsAddAssistant: $showsAddAssistant)
-                Divider()
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+                .ignoresSafeArea(.container, edges: .top)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(.container, edges: .top)
         }
-        .ignoresSafeArea(.container, edges: .top)
         .task { model.start() }
-        .sheet(isPresented: $showsAddAssistant) {
-            AddAssistantView(model: model)
-        }
         .alert("Switchboard", isPresented: errorBinding) {
             Button("OK") { model.errorMessage = nil }
         } message: {
@@ -37,14 +31,8 @@ struct ContentView: View {
                 systemImage: "folder",
                 description: Text("Add or select a project from the sidebar.")
             )
-        } else if model.activeSessionKey == nil {
-            ContentUnavailableView(
-                "Choose a Terminal",
-                systemImage: "terminal",
-                description: Text("Choose Fish or an assistant tab to open its terminal.")
-            )
         } else {
-            SessionStack(model: model)
+            TerminalTabsView(model: model)
         }
     }
 

@@ -2,7 +2,7 @@ name: Switchboard
 options:
   bundleIdPrefix: dev.oneo
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.0"
   xcodeVersion: "16.0"
 packages:
   SwiftTerm:
@@ -30,7 +30,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.oneo.switchboard
         PRODUCT_NAME: Switchboard
-        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
         SWIFT_VERSION: "5.10"
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"

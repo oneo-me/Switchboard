@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ProjectSidebar: View {
@@ -6,18 +7,35 @@ struct ProjectSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 28)
-
-            List(selection: selection) {
-                ForEach(model.configuration.projects) { project in
-                    ProjectRow(project: project, state: model.gitStatuses[project.id])
-                        .tag(project.id)
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    ForEach(model.configuration.projects) { project in
+                        Button {
+                            model.selectProject(project.id)
+                        } label: {
+                            ProjectRow(project: project, state: model.gitStatuses[project.id])
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background {
+                                    if project.id == model.selectedProjectID {
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+                                    }
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                        .focusEffectDisabled()
                         .contextMenu {
                             Button("Refresh") { model.refreshGitStatus(for: project) }
                             Divider()
                             Button("Remove", role: .destructive) { model.removeProject(project) }
                         }
+                    }
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
             }
             .overlay {
                 if model.configuration.projects.isEmpty {
@@ -28,8 +46,29 @@ struct ProjectSidebar: View {
                     )
                 }
             }
+            .padding(.top, 30)
+
+            Divider()
+
+            HStack {
+                Text("Version \(version)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                SettingsLink {
+                    Image(systemName: "gearshape")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Settings (⌘,)")
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
         }
-        .background(.bar)
+        .background(.ultraThinMaterial)
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 8)
@@ -51,11 +90,8 @@ struct ProjectSidebar: View {
         }
     }
 
-    private var selection: Binding<UUID?> {
-        Binding(
-            get: { model.selectedProjectID },
-            set: { model.selectProject($0) }
-        )
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }
 }
 

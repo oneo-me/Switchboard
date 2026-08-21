@@ -11,10 +11,8 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     }
 
     let id: SessionKey
-    let projectName: String
-    let terminalTitle: String
     let baseTitle: String
-    let command: String?
+    let command: String
     let sourceTerminalID: UUID
     let terminalView: LocalProcessTerminalView
     @Published private(set) var phase: Phase = .running
@@ -22,14 +20,11 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     init(
         key: SessionKey,
         project: ProjectDefinition,
-        title: String,
         baseTitle: String,
-        command: String?,
+        command: String,
         sourceTerminalID: UUID
     ) {
         id = key
-        projectName = project.name
-        terminalTitle = title
         self.baseTitle = baseTitle
         self.command = command
         self.sourceTerminalID = sourceTerminalID
@@ -45,14 +40,14 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
             .forEach { $0.isHidden = true }
 
         var environment = Terminal.getEnvironmentVariables(termName: "xterm-256color")
-        environment.removeAll { $0.hasPrefix("LANG=") }
+        environment.removeAll { $0.hasPrefix("LANG=") || $0.hasPrefix("SHELL=") }
         environment.append("LANG=en_US.UTF-8")
-        var arguments = ["--login", "--interactive"]
-        if let command {
-            arguments += ["--command", command]
-        }
+        environment.append("SHELL=/bin/zsh")
+        let arguments = command.isEmpty
+            ? ["-l", "-i"]
+            : ["-l", "-i", "-c", command]
         terminalView.startProcess(
-            executable: "/opt/homebrew/bin/fish",
+            executable: "/bin/zsh",
             args: arguments,
             environment: environment,
             currentDirectory: project.path
