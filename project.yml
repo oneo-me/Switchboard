@@ -1,0 +1,50 @@
+name: Switchboard
+options:
+  bundleIdPrefix: dev.oneo
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+packages:
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: "1.20.0"
+targets:
+  Switchboard:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Switchboard
+    dependencies:
+      - package: SwiftTerm
+    info:
+      path: Sources/Switchboard/Info.plist
+      properties:
+        CFBundleName: Switchboard
+        CFBundleDisplayName: Switchboard
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.developer-tools
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        NSPrincipalClass: NSApplication
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.oneo.switchboard
+        PRODUCT_NAME: Switchboard
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SWIFT_VERSION: "5.10"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        CODE_SIGN_STYLE: Automatic
+  SwitchboardTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/SwitchboardTests
+    dependencies:
+      - target: Switchboard
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.10"
