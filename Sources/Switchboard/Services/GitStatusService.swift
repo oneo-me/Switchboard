@@ -79,6 +79,10 @@ struct GitStatusService: Sendable {
         let errorPipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = ["-C", directory.path] + arguments
+        var environment = ProcessInfo.processInfo.environment
+        environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
+        environment["GIT_CONFIG_NOSYSTEM"] = "1"
+        process.environment = environment
         process.standardOutput = outputPipe
         process.standardError = errorPipe
         try process.run()

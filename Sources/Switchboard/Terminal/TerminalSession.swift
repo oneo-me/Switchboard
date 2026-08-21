@@ -39,19 +39,48 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
             .compactMap { $0 as? NSScroller }
             .forEach { $0.isHidden = true }
 
-        var environment = Terminal.getEnvironmentVariables(termName: "xterm-256color")
-        environment.removeAll { $0.hasPrefix("LANG=") || $0.hasPrefix("SHELL=") }
-        environment.append("LANG=en_US.UTF-8")
-        environment.append("SHELL=/bin/zsh")
+        let environment = Self.shellEnvironment()
         let arguments = command.isEmpty
-            ? ["-l", "-i"]
-            : ["-l", "-i", "-c", command]
+            ? ["-d", "-f", "-i"]
+            : ["-d", "-f", "-c", command]
         terminalView.startProcess(
             executable: "/bin/zsh",
             args: arguments,
             environment: environment,
             currentDirectory: project.path
         )
+    }
+
+    private static func shellEnvironment() -> [String] {
+        var environment = ProcessInfo.processInfo.environment
+        environment["TERM"] = "xterm-256color"
+        environment["COLORTERM"] = "truecolor"
+        environment["LANG"] = "en_US.UTF-8"
+        environment["SHELL"] = "/bin/zsh"
+        environment["PATH"] = systemSearchPath()
+        return environment.map { "\($0.key)=\($0.value)" }
+    }
+
+    private static func systemSearchPath() -> String {
+        let fileManager = FileManager.default
+        var pathFiles = ["/etc/paths"]
+        if let names = try? fileManager.contentsOfDirectory(atPath: "/etc/paths.d") {
+            pathFiles += names.sorted().map { "/etc/paths.d/\($0)" }
+        }
+
+        var entries = pathFiles.flatMap { path in
+            (try? String(contentsOfFile: path, encoding: .utf8))?
+                .split(whereSeparator: \.isNewline)
+                .map(String.init) ?? []
+        }
+        if let inheritedPath = ProcessInfo.processInfo.environment["PATH"] {
+            entries += inheritedPath.split(separator: ":").map(String.init)
+        }
+
+        var seen = Set<String>()
+        return entries
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+            .joined(separator: ":")
     }
 
     func focus() {

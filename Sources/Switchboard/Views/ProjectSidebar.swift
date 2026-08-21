@@ -28,6 +28,9 @@ struct ProjectSidebar: View {
                         .buttonStyle(.plain)
                         .focusEffectDisabled()
                         .contextMenu {
+                            Button("Open in Finder", systemImage: "folder") {
+                                NSWorkspace.shared.open(URL(fileURLWithPath: project.path))
+                            }
                             Button("Refresh") { model.refreshGitStatus(for: project) }
                             Divider()
                             Button("Remove", role: .destructive) { model.removeProject(project) }

@@ -50,4 +50,90 @@ final class AppModelTests: XCTestCase {
         }
         XCTAssertEqual(model.activeSessionKey?.terminalID, tabs[2].id)
     }
+
+    func testEachProjectRestoresItsLastSelectedTab() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ConfigurationStore(fileURL: root.appendingPathComponent("config.json"))
+        let firstProject = ProjectDefinition(name: "First Project", path: root.path)
+        let secondProject = ProjectDefinition(name: "Second Project", path: root.path)
+        let firstTab = AssistantDefinition(name: "First", command: "sleep 30")
+        let secondTab = AssistantDefinition(name: "Second", command: "sleep 30")
+        try store.save(AppConfiguration(
+            projects: [firstProject, secondProject],
+            assistants: [firstTab, secondTab]
+        ))
+        let model = AppModel(configurationStore: store)
+        defer { model.terminateAllSessions() }
+
+        model.start()
+        model.activate(.assistant(secondTab))
+        model.selectProject(secondProject.id)
+        XCTAssertEqual(model.activeSessionKey?.terminalID, firstTab.id)
+
+        model.selectProject(firstProject.id)
+        XCTAssertEqual(model.activeSessionKey?.terminalID, secondTab.id)
+
+        model.selectProject(secondProject.id)
+        XCTAssertEqual(model.activeSessionKey?.terminalID, firstTab.id)
+    }
+
+    func testUpdatingActiveAssistantRestartsTheSameTab() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ConfigurationStore(fileURL: root.appendingPathComponent("config.json"))
+        let first = AssistantDefinition(name: "First", command: "sleep 30")
+        let second = AssistantDefinition(name: "Second", command: "sleep 30")
+        let project = ProjectDefinition(name: "Example", path: root.path)
+        try store.save(AppConfiguration(projects: [project], assistants: [first, second]))
+        let model = AppModel(configurationStore: store)
+        defer { model.terminateAllSessions() }
+
+        model.start()
+        model.activate(.assistant(second))
+        var updatedSecond = second
+        updatedSecond.command = "sleep 31"
+
+        XCTAssertTrue(model.updateAssistants([first, updatedSecond]))
+        XCTAssertEqual(
+            model.activeSessionKey,
+            SessionKey(projectID: project.id, terminalID: second.id)
+        )
+        XCTAssertEqual(
+            model.activeSessionKey.flatMap { model.sessions[$0]?.command },
+            "sleep 31"
+        )
+    }
+
+    func testTerminalSessionRunsConfiguredCommand() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let marker = root.appendingPathComponent("launched")
+        let project = ProjectDefinition(name: "Example", path: root.path)
+        let terminalID = UUID()
+        let session = TerminalSession(
+            key: SessionKey(projectID: project.id, terminalID: terminalID),
+            project: project,
+            baseTitle: "Test",
+            command: "/usr/bin/touch \(marker.path)",
+            sourceTerminalID: terminalID
+        )
+        defer { session.terminate() }
+
+        for _ in 0..<40 where !FileManager.default.fileExists(atPath: marker.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        let output = String(
+            data: session.terminalView.terminal.getBufferAsData(),
+            encoding: .utf8
+        ) ?? ""
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: marker.path),
+            "phase: \(session.phase), output: \(output)"
+        )
+    }
 }

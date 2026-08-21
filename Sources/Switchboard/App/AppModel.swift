@@ -13,6 +13,7 @@ final class AppModel: ObservableObject {
 
     private let configurationStore: ConfigurationStore
     private let gitStatusService: GitStatusService
+    private var selectedTerminalIDs: [UUID: UUID] = [:]
     private var didStart = false
 
     init(
@@ -49,14 +50,14 @@ final class AppModel: ObservableObject {
         guard !didStart else { return }
         didStart = true
         refreshAllGitStatuses()
-        activateFirstTab()
+        activateSelectedTab()
     }
 
     func selectProject(_ projectID: UUID?) {
         guard selectedProjectID != projectID else { return }
         selectedProjectID = projectID
         activeSessionKey = nil
-        activateFirstTab()
+        activateSelectedTab()
     }
 
     @discardableResult
@@ -79,7 +80,7 @@ final class AppModel: ObservableObject {
         selectedProjectID = project.id
         refreshGitStatus(for: project)
         activeSessionKey = nil
-        activateFirstTab()
+        activateSelectedTab()
         return true
     }
 
@@ -90,6 +91,7 @@ final class AppModel: ObservableObject {
         removeSessions { key, _ in key.projectID == project.id }
         duplicateTabs[project.id] = nil
         runtimeTabOrders[project.id] = nil
+        selectedTerminalIDs[project.id] = nil
         gitStatuses[project.id] = nil
         if selectedProjectID == project.id {
             selectProject(configuration.projects.first?.id)
@@ -97,6 +99,7 @@ final class AppModel: ObservableObject {
     }
 
     func updateAssistants(_ assistants: [AssistantDefinition]) -> Bool {
+        let activeSourceTerminalID = activeSessionKey.flatMap { sessions[$0]?.sourceTerminalID }
         let assistants = assistants.map {
             AssistantDefinition(
                 id: $0.id,
@@ -138,7 +141,14 @@ final class AppModel: ObservableObject {
             }
         }
         if activeSessionKey == nil {
-            activateFirstTab()
+            if let activeSourceTerminalID,
+               let tab = selectedProjectTabs.first(where: {
+                   $0.sourceTerminalID == activeSourceTerminalID && !$0.isDuplicate
+               }) {
+                activate(tab)
+            } else {
+                activateSelectedTab()
+            }
         }
         return true
     }
@@ -213,9 +223,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func activateFirstTab() {
-        guard let firstTab = selectedProjectTabs.first else { return }
-        activate(firstTab)
+    private func activateSelectedTab() {
+        guard let projectID = selectedProjectID else { return }
+        let tabs = selectedProjectTabs
+        let selectedTab = selectedTerminalIDs[projectID]
+            .flatMap { selectedID in tabs.first { $0.id == selectedID } }
+        guard let tab = selectedTab ?? tabs.first else { return }
+        activate(tab)
     }
 
     private func activateTerminal(
@@ -238,6 +252,7 @@ final class AppModel: ObservableObject {
                 sourceTerminalID: sourceTerminalID
             )
         }
+        selectedTerminalIDs[project.id] = id
         activeSessionKey = key
         sessions[key]?.focus()
     }

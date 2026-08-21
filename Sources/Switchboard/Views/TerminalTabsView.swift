@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TerminalTabsView: View {
     @ObservedObject var model: AppModel
+    @State private var selectedTabID: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,15 +16,32 @@ struct TerminalTabsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color(nsColor: .textBackgroundColor))
+        .onAppear {
+            selectedTabID = model.activeSessionKey?.terminalID
+        }
+        .onChange(of: selectedTabID) { _, id in
+            guard
+                let id,
+                id != model.activeSessionKey?.terminalID,
+                let tab = model.selectedProjectTabs.first(where: { $0.id == id })
+            else {
+                return
+            }
+            model.activate(tab)
+        }
+        .onChange(of: model.activeSessionKey?.terminalID) { _, id in
+            guard selectedTabID != id else { return }
+            selectedTabID = id
+        }
     }
 
     private var tabBar: some View {
-        Picker("Terminal", selection: tabSelection) {
+        Picker("Terminal", selection: $selectedTabID) {
             ForEach(model.selectedProjectTabs) { tab in
                 Text(tab.title)
                     .lineLimit(1)
                     .padding(.leading, tab.isDuplicate ? 18 : 0)
-                    .tag(tab.id)
+                    .tag(Optional(tab.id))
             }
         }
         .labelsHidden()
@@ -59,21 +77,6 @@ struct TerminalTabsView: View {
         }
     }
 
-    private var tabSelection: Binding<UUID> {
-        Binding(
-            get: {
-                model.activeSessionKey?.terminalID
-                    ?? model.selectedProjectTabs[0].id
-            },
-            set: { id in
-                guard let tab = model.selectedProjectTabs.first(where: { $0.id == id }) else {
-                    return
-                }
-                model.activate(tab)
-            }
-        )
-    }
-
     @ViewBuilder
     private var content: some View {
         if model.selectedProjectTabs.isEmpty {
@@ -87,6 +90,7 @@ struct TerminalTabsView: View {
             let session = model.sessions[key]
         {
             SessionView(session: session)
+                .id(key)
         } else {
             Color(nsColor: .textBackgroundColor)
         }
