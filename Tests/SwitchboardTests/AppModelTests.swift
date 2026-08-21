@@ -1,4 +1,5 @@
 import XCTest
+import SwiftTerm
 @testable import Switchboard
 
 @MainActor
@@ -159,5 +160,57 @@ final class AppModelTests: XCTestCase {
             FileManager.default.fileExists(atPath: marker.path),
             "phase: \(session.phase), output: \(output)"
         )
+    }
+
+    func testForceTerminatingSessionKillsBackgroundProcesses() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pidFile = root.appendingPathComponent("child-pid")
+        let project = ProjectDefinition(name: "Example", path: root.path)
+        let terminalID = UUID()
+        let command = "sleep 30 & echo $! > \(pidFile.path); wait"
+        let session = TerminalSession(
+            key: SessionKey(projectID: project.id, terminalID: terminalID),
+            project: project,
+            baseTitle: "Test",
+            command: command,
+            sourceTerminalID: terminalID
+        )
+
+        for _ in 0..<40 where !FileManager.default.fileExists(atPath: pidFile.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let childPID = try XCTUnwrap(
+            Int32(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))
+        )
+
+        session.forceTerminate()
+
+        for _ in 0..<20 where Darwin.kill(childPID, 0) == 0 {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertEqual(Darwin.kill(childPID, 0), -1)
+        XCTAssertEqual(errno, ESRCH)
+    }
+
+    func testTerminalColorsFollowEffectiveAppearance() throws {
+        let view = AdaptiveTerminalView(frame: .zero)
+        view.appearance = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        view.applySystemColors()
+        let darkBackground = view.terminal.backgroundColor
+        let darkForeground = view.terminal.foregroundColor
+
+        view.appearance = try XCTUnwrap(NSAppearance(named: .aqua))
+        view.applySystemColors()
+        let lightBackground = view.terminal.backgroundColor
+        let lightForeground = view.terminal.foregroundColor
+
+        XCTAssertLessThan(colorBrightness(darkBackground), colorBrightness(lightBackground))
+        XCTAssertGreaterThan(colorBrightness(darkForeground), colorBrightness(lightForeground))
+    }
+
+    private func colorBrightness(_ color: SwiftTerm.Color) -> UInt64 {
+        UInt64(color.red) + UInt64(color.green) + UInt64(color.blue)
     }
 }

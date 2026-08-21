@@ -301,10 +301,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func terminateAllSessions() {
+    func terminateAllSessions(forcefully: Bool = false) {
         fileSystemObserver?.stop()
         for session in sessions.values {
-            session.terminate()
+            if forcefully {
+                session.forceTerminate()
+            } else {
+                session.terminate()
+            }
         }
         sessions.removeAll()
         activeSessionKey = nil

@@ -14,7 +14,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     let baseTitle: String
     let command: String
     let sourceTerminalID: UUID
-    let terminalView: LocalProcessTerminalView
+    let terminalView: AdaptiveTerminalView
     @Published private(set) var phase: Phase = .running
 
     init(
@@ -28,13 +28,12 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         self.baseTitle = baseTitle
         self.command = command
         self.sourceTerminalID = sourceTerminalID
-        terminalView = LocalProcessTerminalView(frame: .zero)
+        terminalView = AdaptiveTerminalView(frame: .zero)
         super.init()
 
         terminalView.processDelegate = self
         terminalView.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        terminalView.nativeBackgroundColor = .textBackgroundColor
-        terminalView.nativeForegroundColor = .textColor
+        terminalView.applySystemColors()
         terminalView.getTerminal().setCursorStyle(.steadyBar)
         terminalView.subviews
             .compactMap { $0 as? NSScroller }
@@ -95,9 +94,36 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         terminalView.processDelegate = nil
         let processID = terminalView.process.shellPid
         if processID > 0 {
-            Darwin.kill(-processID, SIGTERM)
+            Self.signalProcessSession(processID, signal: SIGTERM)
         }
         terminalView.terminate()
+    }
+
+    func forceTerminate() {
+        terminalView.processDelegate = nil
+        let processID = terminalView.process.shellPid
+        if processID > 0 {
+            Self.signalProcessSession(processID, signal: SIGKILL)
+        }
+        terminalView.terminate()
+    }
+
+    private static func signalProcessSession(_ sessionID: pid_t, signal: Int32) {
+        var capacity = max(proc_listallpids(nil, 0), 1)
+        var processIDs = [pid_t](repeating: 0, count: Int(capacity))
+        capacity = proc_listallpids(
+            &processIDs,
+            Int32(processIDs.count * MemoryLayout<pid_t>.stride)
+        )
+        guard capacity > 0 else {
+            Darwin.kill(sessionID, signal)
+            return
+        }
+
+        for processID in processIDs.prefix(Int(capacity))
+        where processID > 0 && getsid(processID) == sessionID {
+            Darwin.kill(processID, signal)
+        }
     }
 }
 
