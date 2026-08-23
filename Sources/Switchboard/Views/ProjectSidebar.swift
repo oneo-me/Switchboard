@@ -71,7 +71,7 @@ struct ProjectSidebar: View {
             .padding(.horizontal, 12)
             .frame(height: 40)
         }
-        .background(.thinMaterial)
+        .background(SidebarMaterial())
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 8)
@@ -96,6 +96,18 @@ struct ProjectSidebar: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }
+}
+
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 private struct ProjectRow: View {
