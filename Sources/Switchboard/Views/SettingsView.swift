@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -25,17 +26,42 @@ private struct ApplicationSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 16) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 64, height: 64)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Switchboard")
+                            .font(.title2.weight(.semibold))
+                        Text("Version \(version)")
+                            .foregroundStyle(.secondary)
+                        Text("One window. Every terminal.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+            }
+
             Section("Appearance") {
                 Picker("Theme", selection: appearance) {
                     ForEach(AppAppearance.allCases) { appearance in
-                        Text(appearance.title).tag(appearance)
+                        Label(appearance.title, systemImage: appearance.symbolName).tag(appearance)
                     }
                 }
-                .pickerStyle(.menu)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("Theme")
 
-                Text("System follows the appearance selected in macOS.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                if model.configuration.appearance == .system {
+                    Text("System follows the appearance selected in macOS.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)
@@ -46,6 +72,10 @@ private struct ApplicationSettingsView: View {
             get: { model.configuration.appearance },
             set: { model.updateAppearance($0) }
         )
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }
 }
 
@@ -99,11 +129,12 @@ private struct CommandSettingsView: View {
     private func commandRow(_ assistant: Binding<AssistantDefinition>) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "terminal")
-                .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8))
 
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 TextField("Name", text: assistant.name)
                     .font(.body.weight(.medium))
 
@@ -111,7 +142,7 @@ private struct CommandSettingsView: View {
                     Text("$")
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(.tertiary)
-                    TextField("Command (optional)", text: assistant.command)
+                    TextField("zsh", text: assistant.command)
                         .font(.system(.body, design: .monospaced))
                 }
             }
@@ -126,7 +157,7 @@ private struct CommandSettingsView: View {
             .buttonStyle(.borderless)
             .help("Remove Command")
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 
     private var actionBar: some View {
@@ -136,6 +167,12 @@ private struct CommandSettingsView: View {
             }
 
             Spacer()
+
+            if hasChanges {
+                Text("Unsaved Changes")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
 
             Button("Revert") {
                 assistants = model.configuration.assistants
