@@ -34,7 +34,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         terminalView.processDelegate = self
         terminalView.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         terminalView.applySystemColors()
-        terminalView.getTerminal().setCursorStyle(.steadyBar)
+        terminalView.getTerminal().setCursorStyle(AdaptiveTerminalView.defaultCursorStyle)
         terminalView.subviews
             .compactMap { $0 as? NSScroller }
             .forEach { $0.isHidden = true }
